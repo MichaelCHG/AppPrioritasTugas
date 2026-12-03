@@ -103,6 +103,12 @@ Aplikasi difokuskan pada pengelolaan tugas secara pribadi. Aplikasi tidak mencak
 
 Aplikasi Prioritas Tugas diharapkan dapat menjadi solusi sederhana bagi mahasiswa dalam mengelola tugas kuliah. Dengan adanya fitur pencatatan tugas, deadline, status, dan prioritas, mahasiswa dapat lebih mudah menentukan tugas yang harus diselesaikan terlebih dahulu dan mengurangi risiko terlambat mengumpulkan tugas.
 
+## 01 · Identifikasi Risiko: Log
+
+- **Fitur:** Logging runtime aplikasi Android/Flutter.
+- **Pemicu:** Error Flutter yang tidak tertangani, kegagalan inisialisasi Firebase, atau kegagalan operasi aplikasi seperti autentikasi dan pengelolaan tugas/profil.
+- **Data atau akses yang terpapar:** Objek error dan stack trace yang dicatat dapat mengungkap detail teknis aplikasi atau layanan. Log runtime dapat dilihat oleh pihak yang memiliki akses ke perangkat atau alat debugging seperti ADB/logcat. Password dan isi tugas tidak dicatat secara langsung, tetapi detail sensitif yang mungkin terkandung dalam pesan error tetap berisiko terbuka.
+
 
 ## Bukti Visual P4
 https://docs.google.com/document/d/1jU221n2JBUzXiuxHoGYE2fsdg-1obOOlIHwQ6Yk54ng/edit?usp=sharing
