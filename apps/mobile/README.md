@@ -14,17 +14,24 @@ kesulitan, catatan, dan status pengerjaan.
    setujui dialog konfirmasi untuk memindahkannya dari daftar aktif ke tab
    **Riwayat**. Riwayat mempertahankan data tugas; tindakan ini tidak menghapus
    dokumen secara permanen.
-4. Beranda menampilkan popup pengingat di bagian atas selama beberapa detik jika
-   tugas belum selesai akan jatuh tempo dalam satu jam. Kotak **Belum selesai**
-   berwarna merah menampilkan jumlah tugas aktif. Pengingat hanya muncul saat
-   aplikasi terbuka/aktif kembali, bukan notifikasi sistem.
-5. Tab **Fokus** menyediakan timer Pomodoro 25 menit yang dapat dikaitkan dengan
-   tugas, dijeda, atau diulang.
+4. Beranda menampilkan popup pengingat jika tugas aktif akan jatuh tempo dalam
+   satu jam. Aplikasi juga meminta izin notifikasi Android saat tugas
+   ditambahkan; setelah diizinkan, notifikasi sistem dijadwalkan satu jam
+   sebelum deadline (atau segera bila deadline kurang dari satu jam lagi).
+   Kotak **Belum selesai** berwarna merah menampilkan jumlah tugas aktif.
+5. Tab **Fokus** menyediakan timer yang durasinya dapat diatur dalam menit,
+   disimpan untuk penggunaan berikutnya, dikaitkan dengan tugas, dijeda, atau
+   diulang. Pilih file MP3 untuk bunyi saat
+   sesi berakhir; Android membuka pemilih file sistem dan hanya memberikan
+   akses ke file yang dipilih. File disalin ke penyimpanan privat aplikasi, jadi
+   izin akses luas ke penyimpanan tidak diperlukan.
 
 ## Cara mengecek autentikasi dan form
 
 1. Pastikan koneksi internet tersedia dan Firebase Authentication provider
    **Email/Password** aktif di Firebase Console proyek.
+   Pastikan juga database Cloud Firestore sudah dibuat dan aturan dari
+   `firestore.rules` sudah dipublikasikan pada proyek Firebase yang sama.
 2. Jalankan aplikasi dari `apps/mobile` dengan `flutter run` (atau jalankan
    aplikasi yang sama dari VS Code).
 3. Pada layar masuk, tekan **Belum punya akun? Daftar**. Masukkan username
@@ -98,10 +105,12 @@ dapat diubah untuk menguji tampilan adaptif dan form.
 
 - **Autentikasi:** Firebase Authentication memakai username yang dipetakan ke
   email internal aplikasi; tidak memerlukan alamat email pribadi.
-- **Pengingat deadline:** popup sementara di bagian atas beranda dan penghitung
-  tugas aktif berwarna merah, tanpa meminta izin notifikasi sistem.
-- **Sesi fokus:** timer Pomodoro untuk membantu mahasiswa mengerjakan satu tugas
-  dalam blok fokus dan mengelola jeda.
+- **Pengingat deadline:** popup sementara dan penghitung tugas aktif berwarna
+  merah, serta notifikasi Android terjadwal satu jam sebelum deadline. Izin
+  notifikasi diminta saat tugas baru disimpan.
+- **Sesi fokus:** timer Pomodoro dan bunyi alarm saat sesi berakhir. Pengguna
+  dapat memilih MP3 melalui pemilih file Android; salinan lokalnya bertahan
+  setelah aplikasi ditutup.
 - **Penyimpanan:** Firestore menyimpan data per pengguna di
   `users/{uid}/tasks`; SharedPreferences menjadi cache baca per akun saat
   Firestore tidak tersedia.

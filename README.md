@@ -57,7 +57,8 @@ Pengguna dapat mengubah informasi tugas atau menghapus tugas yang sudah tidak di
 
 ### 7. Pengingat dan sesi fokus
 - Popup sementara di bagian atas beranda mengingatkan tugas belum selesai yang jatuh tempo dalam satu jam; penghitung tugas aktif ditandai merah.
-- Sesi fokus Pomodoro 25 menit dapat dikaitkan dengan tugas aktif, dijeda, dan diulang.
+- Notifikasi Android dijadwalkan satu jam sebelum deadline tugas setelah pengguna mengizinkan notifikasi.
+- Sesi fokus dengan durasi yang dapat diatur dapat dikaitkan dengan tugas aktif, dijeda, dan diulang. Pengguna dapat memilih file MP3 sebagai bunyi alarm saat sesi berakhir.
 - Data tugas disimpan per akun di Firestore dan memiliki cache lokal untuk membantu membaca tugas ketika layanan tidak tersedia.
 
 ### 8. Riwayat dan akun pengguna

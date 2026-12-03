@@ -7,8 +7,10 @@
 
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:prioritas_tugas/data/tugas_repository.dart';
 import 'package:prioritas_tugas/screens/dashboard_screen.dart';
@@ -164,6 +166,60 @@ void main() {
     expect(find.text('25:00'), findsOneWidget);
   });
 
+  testWidgets('timer fokus tetap berjalan saat berpindah tab', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await _render(tester, _TestTugasRepository());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fokus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mulai fokus'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('25:00'), findsNothing);
+
+    await tester.tap(find.text('Beranda'));
+    await tester.pump();
+    await tester.tap(find.text('Fokus'));
+    await tester.pump();
+
+    expect(find.text('Jeda'), findsOneWidget);
+    expect(find.text('25:00'), findsNothing);
+    await tester.tap(find.text('Jeda'));
+    await tester.pump();
+  });
+
+  testWidgets('durasi sesi fokus dapat diatur dan disimpan', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await _render(tester, _TestTugasRepository());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fokus'));
+    await tester.pumpAndSettle();
+
+    final durationButton = find.text('Durasi: 25 menit');
+    await tester.ensureVisible(durationButton);
+    await tester.tap(durationButton);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('focus-duration-input')), '0');
+    await tester.tap(find.widgetWithText(FilledButton, 'Simpan'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Masukkan durasi menit yang valid dan lebih dari 0.'),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byKey(const Key('focus-duration-input')), '45');
+    await tester.tap(find.widgetWithText(FilledButton, 'Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('45:00'), findsOneWidget);
+    expect(find.text('Durasi: 45 menit'), findsOneWidget);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getInt('focus_session_duration_minutes'), 45);
+  });
+
   testWidgets('menampilkan empty state saat belum ada tugas', (
     WidgetTester tester,
   ) async {
@@ -184,12 +240,42 @@ void main() {
     await _render(tester, repository);
     await tester.pumpAndSettle();
 
-    expect(find.text('Data belum dapat dimuat dari Firebase.'), findsOneWidget);
+    expect(
+      find.text('Data belum dapat dimuat dari Firebase (StateError).'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
 
     expect(find.text('Belum ada tugas'), findsOneWidget);
     expect(repository.loadCalls, 2);
+  });
+
+  testWidgets('menjelaskan jika aturan Firestore menolak akses', (
+    WidgetTester tester,
+  ) async {
+    final repository = _TestTugasRepository(
+      loadError: FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+      ),
+    );
+    await _render(tester, repository);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('firestore.rules'), findsOneWidget);
+  });
+
+  testWidgets('menjelaskan jika format dokumen Firestore tidak valid', (
+    WidgetTester tester,
+  ) async {
+    final repository = _TestTugasRepository(
+      loadError: const FormatException('Invalid task format'),
+    );
+    await _render(tester, repository);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('tidak sesuai format'), findsOneWidget);
   });
 
   testWidgets('menampilkan validasi ketika nama tugas kosong', (
@@ -378,11 +464,13 @@ class _TestTugasRepository implements TugasRepository {
     this.loadResult,
     this.addResult,
     this.loadFailures = 0,
+    this.loadError,
   }) : items = [...?initial];
 
   final List<Tugas> items;
   final Future<List<Tugas>>? loadResult;
   final Future<Tugas>? addResult;
+  final Object? loadError;
   int loadFailures;
   int loadCalls = 0;
   int addCalls = 0;
@@ -390,6 +478,7 @@ class _TestTugasRepository implements TugasRepository {
   @override
   Future<List<Tugas>> getAll() async {
     loadCalls++;
+    if (loadError != null) throw loadError!;
     if (loadFailures > 0) {
       loadFailures--;
       throw StateError('Simulated load failure');

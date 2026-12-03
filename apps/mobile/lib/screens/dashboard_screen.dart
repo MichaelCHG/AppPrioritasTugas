@@ -227,158 +227,177 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 900),
-              child: CustomScrollView(
-                slivers: [
-                  if (_selectedTab == 0) ...[
-                    SliverToBoxAdapter(child: _buildHeader()),
-                    SliverToBoxAdapter(child: _buildRingkasan()),
-                    SliverToBoxAdapter(child: _buildFilter()),
-                    if (sedangMemuat)
-                      const SliverFillRemaining(
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CircularProgressIndicator(),
-                              SizedBox(height: 12),
-                              Text('Memuat tugas...'),
-                            ],
-                          ),
-                        ),
-                      )
-                    else if (pesanError != null)
-                      SliverFillRemaining(
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(pesanError!),
-                              const SizedBox(height: 12),
-                              FilledButton.icon(
-                                onPressed: _controller.load,
-                                icon: const Icon(Icons.refresh),
-                                label: const Text('Coba lagi'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else if (_controller.isEmpty)
-                      const SliverFillRemaining(
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.inbox_outlined, size: 48),
-                              SizedBox(height: 12),
-                              Text('Belum ada tugas'),
-                              SizedBox(height: 4),
-                              Text('Tambahkan tugas pertamamu untuk memulai.'),
-                            ],
-                          ),
-                        ),
-                      )
-                    else if (tugasTampil.isEmpty)
-                      SliverFillRemaining(
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                jumlahSelesai > 0 && filter == 'Semua'
-                                    ? 'Semua tugas aktif sudah selesai.'
-                                    : 'Tidak ada tugas pada filter ini.',
-                              ),
-                              if (jumlahSelesai > 0 && filter == 'Semua')
-                                TextButton(
-                                  onPressed: () =>
-                                      setState(() => _selectedTab = 2),
-                                  child: const Text('Lihat riwayat'),
-                                )
-                              else
-                                TextButton(
-                                  onPressed: () =>
-                                      setState(() => filter = 'Semua'),
-                                  child: const Text('Tampilkan semua'),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Offstage(
+                    offstage: _selectedTab == 1,
+                    child: CustomScrollView(
+                      slivers: [
+                        if (_selectedTab == 0) ...[
+                          SliverToBoxAdapter(child: _buildHeader()),
+                          SliverToBoxAdapter(child: _buildRingkasan()),
+                          SliverToBoxAdapter(child: _buildFilter()),
+                          if (sedangMemuat)
+                            const SliverFillRemaining(
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    CircularProgressIndicator(),
+                                    SizedBox(height: 12),
+                                    Text('Memuat tugas...'),
+                                  ],
                                 ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
-                        sliver: SliverList.builder(
-                          itemCount: tugasTampil.length,
-                          itemBuilder: (context, index) =>
-                              _buildTugasCard(tugasTampil[index]),
-                        ),
-                      ),
-                  ] else if (_selectedTab == 1)
-                    SliverFillRemaining(
-                      hasScrollBody: true,
-                      child: FocusSessionScreen(controller: _controller),
-                    )
-                  else ...[
-                    SliverToBoxAdapter(child: _buildHeader()),
-                    SliverToBoxAdapter(child: _buildHistoryHeader()),
-                    if (sedangMemuat)
-                      const SliverFillRemaining(
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CircularProgressIndicator(),
-                              SizedBox(height: 12),
-                              Text('Memuat riwayat...'),
-                            ],
-                          ),
-                        ),
-                      )
-                    else if (pesanError != null)
-                      SliverFillRemaining(
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(pesanError!),
-                              const SizedBox(height: 12),
-                              FilledButton.icon(
-                                onPressed: _controller.load,
-                                icon: const Icon(Icons.refresh),
-                                label: const Text('Coba lagi'),
                               ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else if (jumlahSelesai == 0)
-                      const SliverFillRemaining(
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.history, size: 48),
-                              SizedBox(height: 12),
-                              Text('Riwayat masih kosong'),
-                              SizedBox(height: 4),
-                              Text(
-                                'Tugas yang diselesaikan akan muncul di sini.',
+                            )
+                          else if (pesanError != null)
+                            SliverFillRemaining(
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(pesanError!),
+                                    const SizedBox(height: 12),
+                                    FilledButton.icon(
+                                      onPressed: _controller.load,
+                                      icon: const Icon(Icons.refresh),
+                                      label: const Text('Coba lagi'),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
-                        sliver: SliverList.builder(
-                          itemCount: _tugasSelesai.length,
-                          itemBuilder: (context, index) =>
-                              _buildTugasCard(_tugasSelesai[index]),
-                        ),
-                      ),
-                  ],
+                            )
+                          else if (_controller.isEmpty)
+                            const SliverFillRemaining(
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.inbox_outlined, size: 48),
+                                    SizedBox(height: 12),
+                                    Text('Belum ada tugas'),
+                                    SizedBox(height: 4),
+                                    Text(
+                                      'Tambahkan tugas pertamamu untuk memulai.',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          else if (tugasTampil.isEmpty)
+                            SliverFillRemaining(
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      jumlahSelesai > 0 && filter == 'Semua'
+                                          ? 'Semua tugas aktif sudah selesai.'
+                                          : 'Tidak ada tugas pada filter ini.',
+                                    ),
+                                    if (jumlahSelesai > 0 && filter == 'Semua')
+                                      TextButton(
+                                        onPressed: () =>
+                                            setState(() => _selectedTab = 2),
+                                        child: const Text('Lihat riwayat'),
+                                      )
+                                    else
+                                      TextButton(
+                                        onPressed: () =>
+                                            setState(() => filter = 'Semua'),
+                                        child: const Text('Tampilkan semua'),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          else
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(
+                                20,
+                                4,
+                                20,
+                                100,
+                              ),
+                              sliver: SliverList.builder(
+                                itemCount: tugasTampil.length,
+                                itemBuilder: (context, index) =>
+                                    _buildTugasCard(tugasTampil[index]),
+                              ),
+                            ),
+                        ] else ...[
+                          SliverToBoxAdapter(child: _buildHeader()),
+                          SliverToBoxAdapter(child: _buildHistoryHeader()),
+                          if (sedangMemuat)
+                            const SliverFillRemaining(
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    CircularProgressIndicator(),
+                                    SizedBox(height: 12),
+                                    Text('Memuat riwayat...'),
+                                  ],
+                                ),
+                              ),
+                            )
+                          else if (pesanError != null)
+                            SliverFillRemaining(
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(pesanError!),
+                                    const SizedBox(height: 12),
+                                    FilledButton.icon(
+                                      onPressed: _controller.load,
+                                      icon: const Icon(Icons.refresh),
+                                      label: const Text('Coba lagi'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          else if (jumlahSelesai == 0)
+                            const SliverFillRemaining(
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.history, size: 48),
+                                    SizedBox(height: 12),
+                                    Text('Riwayat masih kosong'),
+                                    SizedBox(height: 4),
+                                    Text(
+                                      'Tugas yang diselesaikan akan muncul di sini.',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          else
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(
+                                20,
+                                4,
+                                20,
+                                100,
+                              ),
+                              sliver: SliverList.builder(
+                                itemCount: _tugasSelesai.length,
+                                itemBuilder: (context, index) =>
+                                    _buildTugasCard(_tugasSelesai[index]),
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Offstage(
+                    offstage: _selectedTab != 1,
+                    child: FocusSessionScreen(controller: _controller),
+                  ),
                 ],
               ),
             ),

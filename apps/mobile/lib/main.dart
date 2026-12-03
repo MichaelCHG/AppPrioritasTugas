@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'app.dart';
 import 'firebase_options.dart';
 import 'services/app_log.dart';
+import 'services/task_reminder_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,5 +33,10 @@ Future<void> main() async {
     rethrow;
   }
   logAppInfo('Firebase initialization completed.');
+  try {
+    await TaskReminderService.instance.initialize();
+  } catch (error, stackTrace) {
+    logAppError('Task reminder initialization failed', error, stackTrace);
+  }
   runApp(PrioritasTugasApp());
 }

@@ -1,8 +1,10 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 import '../data/tugas_repository.dart';
 import '../models/tugas.dart';
 import '../services/app_log.dart';
+import '../services/task_reminder_service.dart';
 
 class TugasController extends ChangeNotifier {
   TugasController(this._repository);
@@ -31,13 +33,35 @@ class TugasController extends ChangeNotifier {
       _tugas
         ..clear()
         ..addAll(hasil);
+      for (final task in hasil) {
+        if (task.status != StatusTugas.selesai) {
+          await TaskReminderService.instance.scheduleTask(task);
+        }
+      }
     } catch (error, stackTrace) {
       logAppError('Failed to load tasks', error, stackTrace);
-      _error = 'Data belum dapat dimuat dari Firebase.';
+      _error = _loadErrorMessage(error);
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  String _loadErrorMessage(Object error) {
+    if (error is FormatException) {
+      return 'Data tugas di Firestore tidak sesuai format. Periksa dokumen tugas di database.';
+    }
+    if (error is! FirebaseException) {
+      return 'Data belum dapat dimuat dari Firebase (${error.runtimeType}).';
+    }
+    return switch (error.code) {
+      'permission-denied' => 'Akses Firestore ditolak. Pastikan firestore.rules sudah dipublikasikan ke proyek Firebase.',
+      'failed-precondition' || 'not-found' => 'Database Cloud Firestore belum siap. Periksa konfigurasi database di Firebase Console.',
+      'unauthenticated' =>
+        'Sesi Firebase tidak valid. Keluar lalu masuk kembali.',
+      'unavailable' || 'deadline-exceeded' || 'network-request-failed' => 'Firebase tidak dapat dihubungi. Periksa koneksi internet lalu coba lagi.',
+      _ => 'Data belum dapat dimuat dari Firebase (kode: ${error.code}).',
+    };
   }
 
   Future<bool> save(Tugas tugas, {Tugas? existing}) async {
@@ -47,12 +71,25 @@ class TugasController extends ChangeNotifier {
     notifyListeners();
     try {
       if (existing == null) {
-        _tugas.add(await _repository.add(tugas));
+        final savedTask = await _repository.add(tugas);
+        _tugas.add(savedTask);
+        await TaskReminderService.instance.scheduleTask(
+          savedTask,
+          requestPermission: true,
+        );
       } else {
         tugas.id = existing.id;
         await _repository.update(tugas);
         final index = _tugas.indexOf(existing);
         if (index >= 0) _tugas[index] = tugas;
+        if (tugas.status == StatusTugas.selesai) {
+          await TaskReminderService.instance.cancelTask(tugas);
+        } else {
+          await TaskReminderService.instance.scheduleTask(
+            tugas,
+            requestPermission: true,
+          );
+        }
       }
       return true;
     } catch (error, stackTrace) {
@@ -80,6 +117,14 @@ class TugasController extends ChangeNotifier {
     notifyListeners();
     try {
       await _repository.update(tugas);
+      if (status == StatusTugas.selesai) {
+        await TaskReminderService.instance.cancelTask(tugas);
+      } else {
+        await TaskReminderService.instance.scheduleTask(
+          tugas,
+          requestPermission: true,
+        );
+      }
       return true;
     } catch (error, stackTrace) {
       logAppError('Failed to update task status', error, stackTrace);
@@ -92,6 +137,7 @@ class TugasController extends ChangeNotifier {
   Future<bool> delete(Tugas tugas) async {
     try {
       await _repository.delete(tugas);
+      await TaskReminderService.instance.cancelTask(tugas);
       _tugas.remove(tugas);
       notifyListeners();
       return true;
