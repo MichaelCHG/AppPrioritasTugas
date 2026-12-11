@@ -220,6 +220,23 @@ void main() {
     expect(preferences.getInt('focus_session_duration_minutes'), 45);
   });
 
+  testWidgets('pilihan Tidak Ada mengosongkan tugas fokus', (
+    WidgetTester tester,
+  ) async {
+    await _render(tester, _TestTugasRepository(initial: [_sampleTask()]));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fokus'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tidak Ada').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tidak Ada'), findsOneWidget);
+    expect(find.text('Tugas: Membuat rancangan aplikasi'), findsNothing);
+  });
+
   testWidgets('menampilkan empty state saat belum ada tugas', (
     WidgetTester tester,
   ) async {
@@ -381,6 +398,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Riwayat tugas selesai'), findsOneWidget);
     expect(find.text('Membuat rancangan aplikasi'), findsOneWidget);
+  });
+
+  testWidgets('menu riwayat menghapus semua tugas selesai saja', (
+    WidgetTester tester,
+  ) async {
+    final completed = _sampleTask()
+      ..id = 'completed'
+      ..status = StatusTugas.selesai;
+    final active = _sampleTask()
+      ..id = 'active'
+      ..nama = 'Tugas aktif';
+    final repository = _TestTugasRepository(initial: [completed, active]);
+    await _render(tester, repository);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Riwayat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Menu riwayat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus semua riwayat tugas'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hapus semua riwayat?'), findsOneWidget);
+    await tester.tap(find.text('Hapus semua'));
+    await tester.pumpAndSettle();
+
+    expect(repository.items, [active]);
+    expect(find.text('Membuat rancangan aplikasi'), findsNothing);
+    expect(find.text('Semua riwayat tugas berhasil dihapus.'), findsOneWidget);
   });
 
   testWidgets('membatalkan dialog hapus akun tidak menghapus data', (

@@ -458,6 +458,27 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
             ),
           ),
           Text('${_tugasSelesai.length} tugas'),
+          PopupMenuButton<String>(
+            tooltip: 'Menu riwayat',
+            enabled: _tugasSelesai.isNotEmpty,
+            onSelected: (value) {
+              if (value == 'delete-history') _hapusSemuaRiwayat();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'delete-history',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.delete_sweep_outlined, color: Colors.red),
+                  title: Text(
+                    'Hapus semua riwayat tugas',
+                    style: TextStyle(color: Colors.red),
+                  ),
+                ),
+              ),
+            ],
+            icon: const Icon(Icons.more_vert),
+          ),
         ],
       ),
     );
@@ -1058,9 +1079,44 @@ class _BerandaPageState extends State<BerandaPage> with WidgetsBindingObserver {
       if (mounted) _tampilkanError();
       return;
     }
+
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Tugas berhasil dihapus')));
+  }
+
+  Future<void> _hapusSemuaRiwayat() async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus semua riwayat?'),
+        content: const Text(
+          'Seluruh tugas selesai akan dihapus permanen dari riwayat. '
+          'Tugas aktif tidak akan dihapus.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus semua'),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+
+    final terhapus = await _controller.deleteCompletedHistory();
+    if (!mounted) return;
+    if (!terhapus) {
+      _tampilkanError();
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Semua riwayat tugas berhasil dihapus.')),
+    );
   }
 
   Future<void> _confirmDeleteAccount() async {

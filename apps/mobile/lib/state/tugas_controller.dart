@@ -146,4 +146,24 @@ class TugasController extends ChangeNotifier {
       return false;
     }
   }
+
+  Future<bool> deleteCompletedHistory() async {
+    final completedTasks = _tugas
+        .where((task) => task.status == StatusTugas.selesai)
+        .toList();
+    var deletedAny = false;
+    try {
+      for (final task in completedTasks) {
+        await _repository.delete(task);
+        _tugas.remove(task);
+        deletedAny = true;
+      }
+      return true;
+    } catch (error, stackTrace) {
+      logAppError('Failed to delete completed task history', error, stackTrace);
+      return false;
+    } finally {
+      if (deletedAny) notifyListeners();
+    }
+  }
 }

@@ -13,7 +13,9 @@ kesulitan, catatan, dan status pengerjaan.
    belum dikerjakan atau sedang dikerjakan. Saat tugas dicentang selesai,
    setujui dialog konfirmasi untuk memindahkannya dari daftar aktif ke tab
    **Riwayat**. Riwayat mempertahankan data tugas; tindakan ini tidak menghapus
-   dokumen secara permanen.
+   dokumen secara permanen. Pada tab **Riwayat**, buka menu titik tiga untuk
+   memilih **Hapus semua riwayat tugas**. Aplikasi meminta konfirmasi sebelum
+   menghapus seluruh tugas selesai; tugas aktif tetap dipertahankan.
 4. Beranda menampilkan popup pengingat jika tugas aktif akan jatuh tempo dalam
    satu jam. Aplikasi juga meminta izin notifikasi Android saat tugas
    ditambahkan; setelah diizinkan, notifikasi sistem dijadwalkan satu jam
@@ -21,10 +23,51 @@ kesulitan, catatan, dan status pengerjaan.
    Kotak **Belum selesai** berwarna merah menampilkan jumlah tugas aktif.
 5. Tab **Fokus** menyediakan timer yang durasinya dapat diatur dalam menit,
    disimpan untuk penggunaan berikutnya, dikaitkan dengan tugas, dijeda, atau
-   diulang. Pilih file MP3 untuk bunyi saat
+   diulang. Pada pilihan **Fokus pada tugas (opsional)**, pilih **Tidak Ada**
+   untuk menjalankan sesi fokus tanpa mengaitkan tugas. Pilih file MP3 untuk
+   bunyi saat
    sesi berakhir; Android membuka pemilih file sistem dan hanya memberikan
    akses ke file yang dipilih. File disalin ke penyimpanan privat aplikasi, jadi
-   izin akses luas ke penyimpanan tidak diperlukan.
+   izin akses luas ke penyimpanan tidak diperlukan. Saat aplikasi berada di
+   latar belakang, Android menjadwalkan alarm native melalui `AlarmManager`.
+   Alarm menggunakan mode alarm clock agar Android tetap menjalankannya tepat
+   waktu saat perangkat masuk Doze atau aplikasi tidak dibuka. Alarm tersebut
+   menjalankan foreground service untuk memutar MP3 pilihan, sehingga alarm
+   tetap dapat terdengar bahkan ketika
+   proses Flutter sudah keluar. Penjadwalan native dipanggil sebelum
+   inisialisasi plugin agar sesi yang segera ditutup tetap memiliki alarm.
+   Android dapat meminta izin alarm tepat waktu untuk menjaga ketepatan.
+   Android 15 menerima izin `USE_EXACT_ALARM` untuk aplikasi timer/alarm,
+   sehingga jadwal exact dapat dibuat tanpa bergantung pada persetujuan
+   `SCHEDULE_EXACT_ALARM` pengguna.
+   Pemutar MP3 meminta audio focus dengan penggunaan `USAGE_ALARM` dan tetap
+   berada dalam foreground service sampai lagu selesai.
+   Android 15 juga menerima izin `USE_EXACT_ALARM` untuk aplikasi timer/alarm,
+   sehingga jadwal exact dapat dibuat tanpa bergantung pada persetujuan
+   `SCHEDULE_EXACT_ALARM` pengguna.
+   Saat sesi dijadwalkan, aplikasi menampilkan notifikasi tetap dengan teks
+   **Alarm fokus • ... menit** dan tombol **Matikan alarm**. Saat waktu habis,
+   notifikasi tersebut dihapus dan MP3 diputar tanpa membuat notifikasi selesai
+   baru.
+   Tombol **Matikan alarm** membatalkan alarm Android, menghentikan MP3,
+   menghapus notifikasi, dan mereset timer aplikasi ke durasi awal.
+   Notifikasi memiliki tombol
+   **Matikan alarm**; tombol tersebut menghentikan lagu dan menghapus
+   notifikasi. Jika aplikasi dibuka kembali, tombol **Matikan alarm** pada
+   layar Fokus juga dapat menghentikan lagu native yang masih berjalan.
+   Status tombol disinkronkan dengan aksi notifikasi: jika alarm dimatikan
+   dari notifikasi, tombol pada aplikasi menghilang; jika dimatikan dari
+   aplikasi, notifikasi ikut hilang. Setiap sesi fokus baru menjadwalkan alarm
+   tersendiri, sehingga sesi berikutnya tetap memutar lagu dan menampilkan
+   notifikasi. Waktu selesai disimpan oleh Android secara absolut; jika proses
+   Flutter dihentikan lalu aplikasi dibuka kembali, sisa waktu dipulihkan dari
+   waktu selesai tersebut, bukan dihitung ulang dari durasi awal.
+   Jika Android membatasi foreground service saat alarm berdering, receiver
+   langsung memutar MP3 sebagai jalur cadangan
+   dengan wake lock, sehingga alarm tetap dapat berjalan saat proses Flutter
+   tidak tersedia. Alarm clock memakai receiver independen, sedangkan jalur
+   exact alarm memulai foreground service langsung. Kedua jalur dideduplikasi
+   agar MP3 dan notifikasi hanya muncul satu kali.
 
 ## Cara mengecek autentikasi dan form
 
@@ -110,7 +153,11 @@ dapat diubah untuk menguji tampilan adaptif dan form.
   notifikasi diminta saat tugas baru disimpan.
 - **Sesi fokus:** timer Pomodoro dan bunyi alarm saat sesi berakhir. Pengguna
   dapat memilih MP3 melalui pemilih file Android; salinan lokalnya bertahan
-  setelah aplikasi ditutup.
+  setelah aplikasi ditutup. Saat aplikasi berada di latar belakang,
+  `AlarmManager` menjalankan foreground service Android untuk menampilkan
+  pesan selesai dan memutar MP3 pilihan meskipun proses Flutter sudah keluar.
+  Notifikasi menyediakan aksi **Matikan alarm** dan layar Fokus menampilkan
+  tombol yang sama saat aplikasi dibuka kembali.
 - **Penyimpanan:** Firestore menyimpan data per pengguna di
   `users/{uid}/tasks`; SharedPreferences menjadi cache baca per akun saat
   Firestore tidak tersedia.

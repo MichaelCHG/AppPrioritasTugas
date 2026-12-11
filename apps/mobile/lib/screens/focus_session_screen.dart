@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/tugas.dart';
 import '../services/app_log.dart';
+import '../services/focus_reminder_service.dart';
 import '../state/tugas_controller.dart';
 
 class FocusSessionScreen extends StatefulWidget {
@@ -22,7 +22,8 @@ class FocusSessionScreen extends StatefulWidget {
   State<FocusSessionScreen> createState() => _FocusSessionScreenState();
 }
 
-class _FocusSessionScreenState extends State<FocusSessionScreen> {
+class _FocusSessionScreenState extends State<FocusSessionScreen>
+    with WidgetsBindingObserver {
   static const _defaultSessionDuration = Duration(minutes: 25);
   static const _durationKey = 'focus_session_duration_minutes';
   static const _alarmPathKey = 'focus_alarm_path';
@@ -31,8 +32,7 @@ class _FocusSessionScreenState extends State<FocusSessionScreen> {
   Duration _sessionDuration = _defaultSessionDuration;
   Duration _remaining = _defaultSessionDuration;
   Timer? _timer;
-  final AudioPlayer _alarmPlayer = AudioPlayer();
-  StreamSubscription<void>? _alarmCompleteSubscription;
+  Timer? _alarmStateTimer;
   DateTime? _endsAt;
   String? _selectedTaskId;
   String? _alarmPath;
@@ -40,16 +40,21 @@ class _FocusSessionScreenState extends State<FocusSessionScreen> {
   bool _isRunning = false;
   bool _isAlarmPlaying = false;
   bool _durationChanged = false;
+  bool _appInBackground = false;
+  bool _completionInBackground = false;
 
   bool get _isAndroid => !kIsWeb && Platform.isAndroid;
 
   @override
   void initState() {
     super.initState();
-    _alarmCompleteSubscription = _alarmPlayer.onPlayerComplete.listen((_) {
-      if (mounted) setState(() => _isAlarmPlaying = false);
-    });
-    _loadSavedSettings();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_loadSavedSettings().then((_) => _restoreScheduledState()));
+    unawaited(_syncNativeAlarmState());
+    _alarmStateTimer = Timer.periodic(
+      const Duration(milliseconds: 500),
+      (_) => unawaited(_syncNativeAlarmState()),
+    );
   }
 
   Tugas? get _selectedTask {
@@ -63,10 +68,88 @@ class _FocusSessionScreenState extends State<FocusSessionScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
-    unawaited(_alarmCompleteSubscription?.cancel());
-    unawaited(_alarmPlayer.dispose());
+    _alarmStateTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.inactive) {
+      _appInBackground = true;
+      return;
+    }
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_syncNativeAlarmState());
+      final endsAt = _endsAt;
+      if (_isRunning && endsAt != null && endsAt.isAfter(DateTime.now())) {
+        unawaited(
+          FocusReminderService.instance.scheduleCompletion(
+            endsAt: endsAt,
+            alarmPath: _alarmPath,
+          ),
+        );
+      }
+
+      if (_appInBackground &&
+          _isRunning &&
+          endsAt != null &&
+          !endsAt.isAfter(DateTime.now())) {
+        _completionInBackground = true;
+      }
+      _appInBackground = false;
+    }
+  }
+
+  Future<void> _syncNativeAlarmState() async {
+    final isPlaying = await FocusReminderService.instance.isAlarmPlaying();
+    final stopRequested = await FocusReminderService.instance
+        .consumeStopRequest();
+    if (stopRequested) {
+      if (mounted) _resetTimer();
+      return;
+    }
+    final visibleState = isPlaying;
+    if (!mounted || visibleState == _isAlarmPlaying) return;
+    setState(() => _isAlarmPlaying = visibleState);
+  }
+
+  Future<void> _restoreScheduledState() async {
+    final state = await FocusReminderService.instance.getScheduledState();
+    if (!mounted || state == null) return;
+    final endsAtMillis = state['endsAtMillis'];
+    if (endsAtMillis is! int) return;
+    final endsAt = DateTime.fromMillisecondsSinceEpoch(endsAtMillis);
+    final now = DateTime.now();
+    final remaining = endsAt.difference(now);
+    final alarmPath = state['alarmPath'];
+
+    setState(() {
+      _endsAt = endsAt;
+      _remaining = remaining.isNegative ? Duration.zero : remaining;
+      _isRunning = remaining > Duration.zero;
+      if (alarmPath is String && alarmPath.isNotEmpty) {
+        _alarmPath = alarmPath;
+      }
+    });
+    if (_isRunning) _startTimer();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final endsAt = _endsAt;
+      if (endsAt == null) return;
+      final remaining = endsAt.difference(DateTime.now());
+      if (remaining <= Duration.zero) {
+        _completeTimer();
+      } else {
+        setState(() => _remaining = remaining);
+      }
+    });
   }
 
   void _toggleTimer() {
@@ -75,32 +158,18 @@ class _FocusSessionScreenState extends State<FocusSessionScreen> {
       return;
     }
     if (_remaining == Duration.zero) _remaining = _sessionDuration;
-    unawaited(_alarmPlayer.stop());
     _endsAt = DateTime.now().add(_remaining);
+    unawaited(
+      FocusReminderService.instance.scheduleCompletion(
+        endsAt: _endsAt!,
+        alarmPath: _alarmPath,
+      ),
+    );
     setState(() {
       _isRunning = true;
       _isAlarmPlaying = false;
     });
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      final remaining = _endsAt!.difference(DateTime.now());
-      if (remaining <= Duration.zero) {
-        _timer?.cancel();
-        setState(() {
-          _remaining = Duration.zero;
-          _isRunning = false;
-        });
-        unawaited(_playAlarm());
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Sesi fokus ${_sessionDuration.inMinutes} menit selesai.',
-            ),
-          ),
-        );
-      } else {
-        setState(() => _remaining = remaining);
-      }
-    });
+    _startTimer();
   }
 
   void _pauseTimer() {
@@ -110,18 +179,40 @@ class _FocusSessionScreenState extends State<FocusSessionScreen> {
       if (_remaining < Duration.zero) _remaining = Duration.zero;
     }
     _timer?.cancel();
+    unawaited(FocusReminderService.instance.cancelCompletion());
     setState(() => _isRunning = false);
   }
 
   void _resetTimer() {
     _timer?.cancel();
-    unawaited(_alarmPlayer.stop());
+    unawaited(FocusReminderService.instance.cancelCompletion());
     setState(() {
       _remaining = _sessionDuration;
       _isRunning = false;
       _isAlarmPlaying = false;
       _endsAt = null;
     });
+  }
+
+  void _completeTimer() {
+    _timer?.cancel();
+    final completedInBackground = _appInBackground || _completionInBackground;
+    setState(() {
+      _remaining = Duration.zero;
+      _isRunning = false;
+      _completionInBackground = false;
+    });
+    if (!completedInBackground) {
+      unawaited(FocusReminderService.instance.cancelCompletion());
+      unawaited(FocusReminderService.instance.triggerAlarmNow(_alarmPath));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Sesi fokus ${_sessionDuration.inMinutes} menit selesai.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _loadSavedSettings() async {
@@ -307,30 +398,21 @@ class _FocusSessionScreenState extends State<FocusSessionScreen> {
     }
   }
 
-  Future<void> _playAlarm() async {
-    try {
-      final path = _alarmPath;
-      if (path == null) {
-        await SystemSound.play(SystemSoundType.alert);
-      } else {
-        if (mounted) setState(() => _isAlarmPlaying = true);
-        await _alarmPlayer.play(DeviceFileSource(path));
-      }
-    } catch (error, stackTrace) {
-      logAppError('Failed to play focus alarm audio', error, stackTrace);
-      if (mounted) {
-        setState(() => _isAlarmPlaying = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Alarm tidak dapat diputar.')),
-        );
-      }
-    }
-  }
-
   Future<void> _stopAlarm() async {
     try {
-      await _alarmPlayer.stop();
-      if (mounted) setState(() => _isAlarmPlaying = false);
+      await FocusReminderService.instance.resetAlarm();
+      if (mounted) {
+        setState(() {
+          _isAlarmPlaying = false;
+        });
+      }
+      if (mounted) {
+        setState(() {
+          _remaining = _sessionDuration;
+          _isRunning = false;
+          _endsAt = null;
+        });
+      }
     } catch (error, stackTrace) {
       logAppError('Failed to stop focus alarm audio', error, stackTrace);
       if (mounted) {
@@ -379,22 +461,27 @@ class _FocusSessionScreenState extends State<FocusSessionScreen> {
               ),
               const SizedBox(height: 24),
               DropdownButtonFormField<String>(
-                initialValue: selectedTask?.id,
+                initialValue: selectedTask?.id ?? '',
                 decoration: const InputDecoration(
                   labelText: 'Fokus pada tugas (opsional)',
                   prefixIcon: Icon(Icons.assignment_outlined),
                 ),
-                items: availableTasks
-                    .map(
-                      (task) => DropdownMenuItem(
-                        value: task.id!,
-                        child: Text(task.nama, overflow: TextOverflow.ellipsis),
-                      ),
-                    )
-                    .toList(),
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('Tidak Ada')),
+                  ...availableTasks.map(
+                    (task) => DropdownMenuItem(
+                      value: task.id!,
+                      child: Text(task.nama, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ],
                 onChanged: _isRunning
                     ? null
-                    : (value) => setState(() => _selectedTaskId = value),
+                    : (value) => setState(
+                        () => _selectedTaskId = value?.isEmpty == true
+                            ? null
+                            : value,
+                      ),
               ),
               const SizedBox(height: 30),
               Center(
