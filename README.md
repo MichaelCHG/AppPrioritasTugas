@@ -149,7 +149,7 @@ https://docs.google.com/document/d/1TOZFMlBYdn3vdJz0vDfhDS2UBwAYhHIETB3yKCxr0zI/
 - `v1.1`: branch target untuk hasil P11 yang telah lulus pengujian.
 
 Pipeline di
-[.github/workflows/flutter-ci.yml](apps/mobile/.github/workflows/flutter-ci.yml)
+[.github/workflows/flutter-ci.yml](./.github/workflows/flutter-ci.yml)
 menjalankan `flutter analyze` dan `flutter test` untuk push serta pull request ke
 branch `v1.0_dev`, `v1.1`, dan `main`. Pipeline harus berstatus hijau sebelum
 build/deploy dapat dilakukan.
